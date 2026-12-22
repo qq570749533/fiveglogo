@@ -7,10 +7,9 @@ ARCHS = arm64 arm64e
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = TKFiveGLogo
-TKFiveGLogo_FILES = $(wildcard Hooks/*.xm Sources/*.m)
-TKFiveGLogo_CFLAGS = -fobjc-arc
+TKFiveGLogo_FILES = $(wildcard Sources/*.m)
+TKFiveGLogo_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-nullability-completeness
 TKFiveGLogo_FRAMEWORKS = UIKit Foundation
-TKFiveGLogo_LIBRARIES = substrate
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
