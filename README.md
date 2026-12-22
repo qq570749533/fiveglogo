@@ -9,10 +9,10 @@
 
 ## 实现
 
-Hook 状态栏两套字符串视图的 `setText:`，按文案精确匹配：
+Hook 状态栏两套字符串视图的文案赋值入口，按文案精确匹配：
 
-- `_UIStatusBarStringView -setText:`（UI 体系）
-- `STUIStatusBarStringView -setText:`（ST 体系；该类在 16.5 不存在时安全跳过）
+- `_UIStatusBarStringView`（UI 体系）：`setText:`、`setOriginalText:`
+- `STUIStatusBarStringView`（ST 体系；该类在 16.5 不存在时安全跳过）：`setText:`、`setOriginalText:`
 
 仅当文案精确等于 `5G`（长度 2 + `isEqualToString`，不含子串匹配）时替换为 `5Gᴀ`；`5G+` / `5GE` / `5GUC` / `5G UW` 及运营商名、时间等一律透传。
 

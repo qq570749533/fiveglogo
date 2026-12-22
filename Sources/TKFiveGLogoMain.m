@@ -19,18 +19,25 @@ static NSString *TKMapStatusBarText(id text)
     return gReplacementText ?: string;
 }
 
+static void TKHookSelector(Class klass, SEL selector)
+{
+    Method method = class_getInstanceMethod(klass, selector);
+    if (!method) return;
+
+    IMP original = method_getImplementation(method);
+    method_setImplementation(method, imp_implementationWithBlock(^(id self, id text) {
+        ((void (*)(id, SEL, id))original)(self, selector, TKMapStatusBarText(text));
+    }));
+}
+
 static void TKHookStringView(const char *className)
 {
     Class klass = objc_getClass(className);
     if (!klass) return;
 
-    Method setText = class_getInstanceMethod(klass, @selector(setText:));
-    if (!setText) return;
-
-    IMP original = method_getImplementation(setText);
-    method_setImplementation(setText, imp_implementationWithBlock(^(id self, id text) {
-        ((void (*)(id, SEL, id))original)(self, @selector(setText:), TKMapStatusBarText(text));
-    }));
+    // 两条文案赋值入口并行覆盖：直接文案与原始文案，任一命中即替换。
+    TKHookSelector(klass, @selector(setText:));
+    TKHookSelector(klass, @selector(setOriginalText:));
 }
 
 __attribute__((constructor))
