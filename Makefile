@@ -2,13 +2,14 @@ DEBUG = 0
 FINALPACKAGE = 1
 
 TARGET = iphone:clang:16.5:15.0
-ARCHS = arm64 arm64e
+ARCHS = arm64e
 
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = TKFiveGLogo
 TKFiveGLogo_FILES = $(wildcard Sources/*.m)
-TKFiveGLogo_CFLAGS = -fobjc-arc -Wno-deprecated-declarations -Wno-nullability-completeness
+TKFiveGLogo_CFLAGS = -fobjc-arc -Os -fno-stack-protector -Wno-deprecated-declarations -Wno-nullability-completeness
+TKFiveGLogo_LDFLAGS = -Wl,-dead_strip
 TKFiveGLogo_FRAMEWORKS = Foundation
 
 include $(THEOS_MAKE_PATH)/tweak.mk
