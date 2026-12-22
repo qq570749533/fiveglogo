@@ -5,11 +5,6 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
-# 不自动取消进行中的构建，便于多条排队并行抢 runner（macOS 容量紧张时）
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: false
-
 permissions:
   contents: write
 
