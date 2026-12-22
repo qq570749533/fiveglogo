@@ -5,10 +5,10 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
-# 同一分支连续推送时取消上一轮，避免排队堆积
+# 不自动取消进行中的构建，便于多条排队并行抢 runner（macOS 容量紧张时）
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write
