@@ -18,13 +18,13 @@ Hook iOS 16 状态栏私有链路：
 
 ## 构建
 
-本机不编译；由 GitHub Actions 在 macOS runner 出 roothide deb：
+本机不编译；由 GitHub Actions 在 macOS runner 出包（主线 theos，iPhoneOS 16.5 SDK）：
 
 ```sh
-sh build.sh roothide
+sh build.sh
 ```
 
-CI 工作流：`.github/workflows/build.yml`，矩阵 `roothide`，macos-14 / Xcode 15.4 / iPhoneOS 16.5 SDK。
+CI 工作流：`.github/workflows/build.yml`，`macos-latest`，`make package FINALPACKAGE=1`，产物经 `ldid -S` 重签后以 xz -9 重打包。
 
 ## 真机待核对点
 
