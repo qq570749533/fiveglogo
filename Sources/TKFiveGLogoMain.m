@@ -34,11 +34,6 @@ static const char *const kClassNames[] = {
     "STUIStatusBarStringView",
 };
 
-static const SEL kSelectors[] = {
-    @selector(setText:),
-    @selector(setOriginalText:),
-};
-
 __attribute__((constructor))
 static void TKFiveGLogoInitialize(void)
 {
@@ -49,9 +44,7 @@ static void TKFiveGLogoInitialize(void)
             for (size_t i = 0; i < sizeof(kClassNames) / sizeof(kClassNames[0]); ++i) {
                 Class klass = objc_getClass(kClassNames[i]);
                 if (!klass) continue;
-                for (size_t j = 0; j < sizeof(kSelectors) / sizeof(kSelectors[0]); ++j) {
-                    TKHookSelector(klass, kSelectors[j]);
-                }
+                TKHookSelector(klass, @selector(setText:));
             }
         } @catch (NSException *exception) {}
     }
