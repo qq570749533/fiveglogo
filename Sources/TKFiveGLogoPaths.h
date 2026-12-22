@@ -2,26 +2,14 @@
 
 #import <Foundation/Foundation.h>
 
-#ifdef THEOS_PACKAGE_SCHEME_ROOTHIDE
-#import <roothide.h>
-#else
-#import <rootless.h>
-#endif
+// 本插件无设置面板、不随包安装只读资源，也不写系统偏好目录。
+// 移动用户偏好固定位于 /var/mobile/Library/Preferences，不套越狱安装前缀，
+// 因此不依赖 roothide.h / rootless.h 工具链头。
 
 static inline NSString *tk_fiveglogo_resourcePath(NSString *rootfsPath) {
-#ifdef THEOS_PACKAGE_SCHEME_ROOTHIDE
-    return jbroot(rootfsPath);
-#else
-    return ROOT_PATH_NS_VAR(rootfsPath);
-#endif
+    return rootfsPath;
 }
 
 static inline NSString *tk_fiveglogo_preferencesPath(void) {
-    NSString *path = @"/var/mobile/Library/Preferences/com.tk.fiveglogo.plist";
-#ifdef THEOS_PACKAGE_SCHEME_ROOTHIDE
-    return jbroot(path);
-#else
-    // Mobile user preferences do not use the rootless installation prefix.
-    return path;
-#endif
+    return @"/var/mobile/Library/Preferences/com.tk.fiveglogo.plist";
 }
