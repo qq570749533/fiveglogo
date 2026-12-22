@@ -3,9 +3,9 @@
 状态栏蜂窝数据网络标识：把原生纯 `5G` 显示为 `5Gᴀ`。`5G+` / `5GE` / `5GUC` / `5GUW` 等其它标识保持原样。
 
 - 包名：`com.tk.fiveglogo`
-- 注入进程：`com.apple.springboard`、`com.apple.UIKit`
+- 注入进程：`com.apple.springboard`
 - 架构：`arm64 arm64e`，SDK 16.5，最低 iOS 15.0（roothide）
-- 无设置面板、无开关，注入即生效
+- 无设置面板、无开关、无日志探针，注入即生效
 
 ## 实现
 

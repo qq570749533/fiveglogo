@@ -3,5 +3,7 @@ Name: 5Gᴀ标识
 Description: 状态栏蜂窝数据网络标识 5G 替换为 5Gᴀ
 Section: Tweaks
 Depends: mobilesubstrate
+Author: 一个人的冬季
+Maintainer: 一个人的冬季
 Architecture: iphoneos-arm64e
 Version: 0
