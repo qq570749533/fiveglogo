@@ -13,29 +13,22 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 
-// 5Gᴀ：ᴀ = U+1D00，UTF-8 为 E1 B4 80；用转义字节在运行时构造，避免编译期被剥离。
-static NSString *TKReplacementText(void)
-{
-    static NSString *cached = nil;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        cached = [NSString stringWithUTF8String:"5G\xE1\xB4\x80"];
-    });
-    return cached;
-}
+static NSString *const kTargetText = @"5G";
+static NSString *gReplacementText = nil;
 
 static NSString *TKMapStatusBarText(id text)
 {
     if (![text isKindOfClass:[NSString class]]) return text;
     NSString *string = (NSString *)text;
-    NSUInteger length = string.length;
-    if (length == 0 || length > 12) return text;
-    if (![string isEqualToString:@"5G"]) return text;
-    return TKReplacementText();
+    // 前置长度快速失败：目标串只有两个字符，非 2 长度直接透传，省去 isEqualToString。
+    if (string.length != 2) return text;
+    if (![string isEqualToString:kTargetText]) return text;
+    return gReplacementText ?: string;
 }
 
-static void TKHookStringView(Class klass)
+static void TKHookStringView(const char *className)
 {
+    Class klass = objc_getClass(className);
     if (!klass) return;
 
     Method setText = class_getInstanceMethod(klass, @selector(setText:));
@@ -52,12 +45,14 @@ static void TKFiveGLogoInitialize(void)
 {
     @autoreleasepool {
         @try {
-            // SpringBoard 内部前缀
-            TKHookStringView(objc_getClass("_UIStatusBarStringView"));
-            // UIKit 宿主 / 控制中心前缀
-            TKHookStringView(objc_getClass("STUIStatusBarStringView"));
+            // ᴀ = U+1D00，UTF-8 为 E1 B4 80；转义字节运行时构造并缓存，避免编译期剥离非 ASCII。
+            gReplacementText = [NSString stringWithUTF8String:"5G\xE1\xB4\x80"];
+
+            // UI 体系（SpringBoard 内部前缀）/ ST 体系（UIKit 宿主、控制中心前缀）
+            TKHookStringView("_UIStatusBarStringView");
+            TKHookStringView("STUIStatusBarStringView");
         } @catch (NSException *exception) {
-            // 静默兜底：任何类缺失或替换异常都不应导致宿主崩溃
+            // 静默兜底：类缺失或替换异常都不应导致宿主崩溃
         }
     }
 }
