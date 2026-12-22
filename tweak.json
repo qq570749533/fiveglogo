@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "FiveGLogo",
+  "id": "fiveglogo",
+  "display_name": "5Gᴀ标识",
+  "class_prefix": "TKFiveGLogo",
+  "symbol_prefix": "tk_fiveglogo",
+  "package": "com.tk.fiveglogo",
+  "bundle": "com.apple.springboard",
+  "sdk_version": "16.5",
+  "minimum_ios": "15.0",
+  "preferences": false,
+  "slider": false,
+  "github_actions": true
+}

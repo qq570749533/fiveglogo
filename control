@@ -1,0 +1,6 @@
+Package: com.tk.fiveglogo
+Name: 5Gᴀ标识
+Version: 0
+Architecture: iphoneos-arm64e
+Description: 状态栏数据网络标识 5G 替换为 5Gᴀ
+Depends: mobilesubstrate, firmware (>= 15.0)
