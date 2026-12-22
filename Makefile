@@ -8,7 +8,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = TKFiveGLogo
 TKFiveGLogo_FILES = $(wildcard Sources/*.m)
-TKFiveGLogo_CFLAGS = -fobjc-arc -Os -fno-stack-protector -Wno-deprecated-declarations -Wno-nullability-completeness
+TKFiveGLogo_CFLAGS = -fobjc-arc -Os -fno-stack-protector
 TKFiveGLogo_LDFLAGS = -Wl,-dead_strip
 TKFiveGLogo_FRAMEWORKS = Foundation
 

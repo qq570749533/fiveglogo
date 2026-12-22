@@ -10,12 +10,11 @@
 static NSString *const kTargetText = @"5G";
 static NSString *gReplacementText = nil;
 
-static NSString *TKMapStatusBarText(id text)
+static NSString *TKMapText(id text)
 {
     if (![text isKindOfClass:[NSString class]]) return text;
-    NSString *string = (NSString *)text;
-    if (string.length != 2) return text;
-    if (![string isEqualToString:kTargetText]) return text;
+    NSString *string = text;
+    if (string.length != 2 || ![string isEqualToString:kTargetText]) return text;
     return gReplacementText ?: string;
 }
 
@@ -26,19 +25,19 @@ static void TKHookSelector(Class klass, SEL selector)
 
     IMP original = method_getImplementation(method);
     method_setImplementation(method, imp_implementationWithBlock(^(id self, id text) {
-        ((void (*)(id, SEL, id))original)(self, selector, TKMapStatusBarText(text));
+        ((void (*)(id, SEL, id))original)(self, selector, TKMapText(text));
     }));
 }
 
-static void TKHookStringView(const char *className)
-{
-    Class klass = objc_getClass(className);
-    if (!klass) return;
+static const char *const kClassNames[] = {
+    "_UIStatusBarStringView",
+    "STUIStatusBarStringView",
+};
 
-    // 两条文案赋值入口并行覆盖：直接文案与原始文案，任一命中即替换。
-    TKHookSelector(klass, @selector(setText:));
-    TKHookSelector(klass, @selector(setOriginalText:));
-}
+static const SEL kSelectors[] = {
+    @selector(setText:),
+    @selector(setOriginalText:),
+};
 
 __attribute__((constructor))
 static void TKFiveGLogoInitialize(void)
@@ -47,10 +46,13 @@ static void TKFiveGLogoInitialize(void)
         @try {
             // ᴀ = U+1D00，UTF-8 为 E1 B4 80；转义字节运行时构造并缓存。
             gReplacementText = [NSString stringWithUTF8String:"5G\xE1\xB4\x80"];
-            TKHookStringView("_UIStatusBarStringView");
-            TKHookStringView("STUIStatusBarStringView");
-        } @catch (NSException *exception) {
-            // 类缺失或替换异常时静默兜底，不拖垮宿主
-        }
+            for (size_t i = 0; i < sizeof(kClassNames) / sizeof(kClassNames[0]); ++i) {
+                Class klass = objc_getClass(kClassNames[i]);
+                if (!klass) continue;
+                for (size_t j = 0; j < sizeof(kSelectors) / sizeof(kSelectors[0]); ++j) {
+                    TKHookSelector(klass, kSelectors[j]);
+                }
+            }
+        } @catch (NSException *exception) {}
     }
 }
