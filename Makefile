@@ -8,7 +8,7 @@ include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = TKFiveGLogo
 TKFiveGLogo_FILES = $(wildcard Hooks/*.xm Sources/*.m)
-TKFiveGLogo_CFLAGS = -fobjc-arc -I./Headers
+TKFiveGLogo_CFLAGS = -fobjc-arc
 TKFiveGLogo_FRAMEWORKS = UIKit Foundation
 TKFiveGLogo_LIBRARIES = substrate
 

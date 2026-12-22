@@ -1,20 +1,20 @@
 # 5Gᴀ标识（FiveGLogo）
 
-状态栏蜂窝数据网络标识：把原生纯 `5G` 显示为 `5Gᴀ`。`5G+` / `5GUC` / `5GE` 等其它标识保持原样。
+状态栏蜂窝数据网络标识：把原生纯 `5G` 显示为 `5Gᴀ`。`5G+` / `5GE` / `5GUC` / `5GUW` 等其它标识保持原样。
 
 - 包名：`com.tk.fiveglogo`
-- 注入进程：`com.apple.springboard`
+- 注入进程：`com.apple.springboard`、`com.apple.UIKit`
 - 架构：`arm64 arm64e`，SDK 16.5，最低 iOS 15.0（roothide）
 - 无设置面板、无开关，注入即生效
 
 ## 实现
 
-Hook iOS 16 状态栏私有链路：
+Hook 状态栏两套字符串视图的 `setText:`，按文案精确匹配：
 
-- `_UIStatusBarCellularItem -networkTypeView`：取到数据网络类型视图并打关联对象标记。
-- `_UIStatusBarStringView -setText:`：仅当视图带数据网络标记、且文案精确等于 `5G`（`isEqualToString`，不含子串匹配）时，替换为 `5Gᴀ`；其余文案透传，不影响运营商名。
+- `_UIStatusBarStringView -setText:`（UI 体系）
+- `STUIStatusBarStringView -setText:`（ST 体系；该类在 16.5 不存在时安全跳过）
 
-类名/方法参考开源状态栏定制插件在 16.x 上的实测用法。
+仅当文案精确等于 `5G`（`isEqualToString`，长度 ≤12，不含子串匹配）时替换为 `5Gᴀ`；`5G+` / `5GE` / `5GUC` / `5G UW` 及运营商名、时间等一律透传。
 
 ## 构建
 
@@ -30,6 +30,5 @@ CI 工作流：`.github/workflows/build.yml`，`macos-latest`，`make package FI
 
 16.5 上若标识未变或被误伤，需在设备上核对：
 
-- `_UIStatusBarCellularItem` / `_UIStatusBarStringView` 类名是否一致；
-- `networkTypeView` 返回的视图是否与后续 `setText:` 的视图为同一实例；
-- 数据网络文案是否为纯 `5G`（可能带空格或紧凑变体），必要时调整 `TKFiveGLogoOriginal` 匹配规则。
+- UI / ST 两套 `StringView` 类名在 16.5 是否一致；
+- 数据网络文案是否为纯 `5G`（可能带空格或紧凑变体），必要时调整匹配规则。
