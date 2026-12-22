@@ -18,7 +18,7 @@ env:
 jobs:
   build:
     name: Build (${{ matrix.build_variant }})
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     outputs:
       package_version: ${{ steps.bump.outputs.package_version }}
     strategy:
@@ -71,9 +71,8 @@ jobs:
 
       - name: Install Theos dependencies
         run: |
-          brew install ldid dpkg xz make
+          brew install ldid dpkg xz
           echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
-          command -v gmake || { echo "gmake missing"; exit 1; }
 
       - name: Build Package
         run: |
