@@ -2,91 +2,118 @@ name: Build FiveGLogo
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
-  HOMEBREW_NO_AUTO_UPDATE: 1
-  HOMEBREW_NO_INSTALL_CLEANUP: 1
+  THEOS: ${{ github.workspace }}/theos
 
 jobs:
   build:
-    runs-on: macos-latest
+    name: Build (intel, 免 brew)
+    runs-on: macos-15-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
-      - name: Bump Package Version
-        id: bump
+      - name: Setup Environment
         run: |
-          VERSION="1.0"
-          echo "Using version: $VERSION"
-          sed -i '' "s/^Version: .*/Version: ${VERSION}/" control
-          echo "package_version=${VERSION}" >> "$GITHUB_OUTPUT"
-
-      - name: 安装工具链
+          echo "$THEOS/bin" >> "$GITHUB_PATH"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          echo "THEOS_IGNORE_PARALLEL_BUILDING_NOTICE=yes" >> "$HOME/.theosrc"
+      - name: Checkout Theos
+        uses: actions/checkout@v4
+        with:
+          repository: theos/theos
+          path: theos
+          submodules: recursive
+      - name: Install iOS SDK (iPhoneOS 16.5)
         run: |
-          brew install ldid dpkg xz
-          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-          echo "$HOME/theos/bin" >> "$GITHUB_PATH"
-
-      - name: 准备 Theos 与 SDK
-        run: |
-          git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/theos-sdks
-          git -C /tmp/theos-sdks sparse-checkout set iPhoneOS16.5.sdk
-          mkdir -p "$HOME/theos/sdks"
-          cp -R /tmp/theos-sdks/iPhoneOS16.5.sdk "$HOME/theos/sdks/"
-          ls "$HOME/theos/sdks"
-
-      - name: 编译打包
-        run: |
-          make clean || true
-          make package FINALPACKAGE=1
-
-      - name: 规范签名（ad-hoc，重建签名区）
-        run: |
-          DYLIB=.theos/_/Library/MobileSubstrate/DynamicLibraries/TKFiveGLogo.dylib
-          ldid -S "$DYLIB"
-
-      - name: 校验产物
-        run: |
-          DYLIB=.theos/_/Library/MobileSubstrate/DynamicLibraries/TKFiveGLogo.dylib
-          ls -la "$DYLIB"
-          file "$DYLIB"
-          echo "=== packages ==="
-          find ./packages -name "*.deb" -type f
-
-      - name: 重打包（xz -9，root:root，Installed-Size 按实际值）
-        run: |
-          DEB=$(ls packages/*.deb | head -1)
-          INSTALLED=$(du -sk .theos/_ | awk '{print $1}')
-          CONTROL=.theos/_/DEBIAN/control
-          if ! grep -q '^Installed-Size:' "$CONTROL"; then
-            printf 'Installed-Size: %s\n' "$INSTALLED" >> "$CONTROL"
-          else
-            sed -i.bak "s/^Installed-Size:.*/Installed-Size: $INSTALLED/" "$CONTROL" && rm -f "$CONTROL.bak"
+          set -euo pipefail
+          mkdir -p "$THEOS/sdks"
+          if [ ! -d "$THEOS/sdks/iPhoneOS16.5.sdk" ]; then
+            SDK_STAGE="$(mktemp -d)"
+            trap 'rm -rf "$SDK_STAGE"' EXIT
+            git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git "$SDK_STAGE/sdks"
+            git -C "$SDK_STAGE/sdks" sparse-checkout set iPhoneOS16.5.sdk
+            cp -R "$SDK_STAGE/sdks/iPhoneOS16.5.sdk" "$THEOS/sdks/"
           fi
-          dpkg-deb --root-owner-group -Zxz -z9 -b .theos/_ "${DEB%.deb}-xz.deb"
-          rm -f "$DEB"
-          dpkg-deb -I "${DEB%.deb}-xz.deb"
-          dpkg-deb -c "${DEB%.deb}-xz.deb"
+          ls -1 "$THEOS/sdks"
+      - name: 编译（codesign 代 ldid）
+        run: |
+          set -euo pipefail
+          make clean FINALPACKAGE=1 TARGET_CODESIGN=codesign "TARGET_CODESIGN_FLAGS=-f -s -" || true
+          make -j"$(sysctl -n hw.ncpu)" FINALPACKAGE=1 TARGET_CODESIGN=codesign "TARGET_CODESIGN_FLAGS=-f -s -"
+      - name: 组装 staging 并重签
+        run: |
+          set -euo pipefail
+          DYLIB=$(find .theos/obj -name 'TKFiveGLogo.dylib' 2>/dev/null | head -1)
+          [ -n "$DYLIB" ]
+          echo "DYLIB=$DYLIB"
+          lipo -info "$DYLIB"
+          mkdir -p build_pkg/Library/MobileSubstrate/DynamicLibraries
+          cp "$DYLIB" build_pkg/Library/MobileSubstrate/DynamicLibraries/
+          cp TKFiveGLogo.plist build_pkg/Library/MobileSubstrate/DynamicLibraries/
+          codesign -f -s - --digest-algorithm sha256 -i TKFiveGLogo.dylib build_pkg/Library/MobileSubstrate/DynamicLibraries/TKFiveGLogo.dylib
+          codesign -dv --verbose=2 build_pkg/Library/MobileSubstrate/DynamicLibraries/TKFiveGLogo.dylib 2>&1 | head -12
+      - name: 组装 deb（免 brew/dpkg，pack-deb.sh）
+        run: STAGE_DIR=build_pkg sh scripts/pack-deb.sh
+      - name: 解包复验
+        run: |
+          set -euo pipefail
+          DEB=$(ls packages/*.deb | head -1)
+          echo "DEB=$DEB"
           ls -la packages/
-
-      - name: Upload Artifacts
+          python3 - "$DEB" <<'PY'
+          import sys, tarfile, io
+          data=open(sys.argv[1],'rb').read()
+          assert data[:8]==b'!<arch>\n', 'bad ar magic'
+          off=8; members={}
+          while off+60<=len(data):
+              hdr=data[off:off+60]; name=hdr[:16].decode().strip(); size=int(hdr[48:58])
+              members[name]=data[off+60:off+60+size]; off+=60+size+(size%2)
+          print('members',list(members))
+          assert members['debian-binary'].strip()==b'2.0'
+          ctl=tarfile.open(fileobj=io.BytesIO(members['control.tar.xz'])).extractfile('./control').read().decode()
+          print(ctl)
+          assert 'Version: 1.0.1' in ctl and 'iphoneos-arm64e' in ctl
+          names=tarfile.open(fileobj=io.BytesIO(members['data.tar.xz'])).getnames()
+          print(names)
+          assert any(n.endswith('TKFiveGLogo.dylib') for n in names)
+          assert any(n.endswith('.plist') for n in names)
+          assert not any('var/jb' in n for n in names)
+          print('deb OK')
+          PY
+      - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
           name: fiveglogo-deb
           path: packages/*.deb
           if-no-files-found: error
 
+      # tag 防覆盖：版本取自 control（不再写死覆盖）；同版本 tag 已存在则跳过
+      # Release，绝不覆盖已发布 tag 的资产，产物仍可从 artifact 拿。
+      - name: 检查 Release tag 是否已存在
+        id: release_check
+        run: |
+          VERSION=$(awk '/^Version:/{print $2; exit}' control)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "tag v$VERSION 已存在，跳过 Release 以免覆盖"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Create Release
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: steps.release_check.outputs.exists != 'true'
         uses: softprops/action-gh-release@v2
         with:
-          token: ${{ github.token }}
-          tag_name: v${{ steps.bump.outputs.package_version }}
-          name: "5Gᴀ标识 v${{ steps.bump.outputs.package_version }}"
+          tag_name: v${{ steps.release_check.outputs.version }}
+          name: "5Gᴀ标识 v${{ steps.release_check.outputs.version }}"
           files: packages/*.deb
