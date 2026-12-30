@@ -1,4 +1,20 @@
-# 5Gᴀ标识（FiveGLogo）
+# 5Gᴀ标识
+
+5Gᴀ标识：状态栏蜂窝网络标识 5G 显示为 5Gᴀ，其它标识保持原样（thin arm64e / RootHide）
+
+## 基本信息
+
+- 包名：`com.tk.fiveglogo`
+- 当前版本：`1.0.1`
+- 架构：`iphoneos-arm64e`
+- 依赖：`mobilesubstrate`
+- 构建：GitHub Actions，Intel 免 brew（macos-15-intel）
+
+## 功能
+
+- 状态栏蜂窝网络标识 5G 显示为 5Gᴀ，其它标识保持原样。
+
+## 详细说明
 
 状态栏蜂窝数据网络标识：把原生纯 `5G` 显示为 `5Gᴀ`。`5G+` / `5GE` / `5GUC` / `5GUW` 等其它标识保持原样。
 
